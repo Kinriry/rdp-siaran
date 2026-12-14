@@ -21,9 +21,11 @@ jobs:
           Invoke-WebRequest -Uri "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.msi" -OutFile "$env:TEMP\rustdesk.msi"
           Start-Process msiexec.exe -ArgumentList "/i `"$env:TEMP\rustdesk.msi`" /qn /norestart" -Wait
           Start-Sleep -Seconds 5
-          Start-Service -Name "RustDeskService" -ErrorAction SilentlyContinue
-          Start-Sleep -Seconds 5
+          New-NetFirewallRule -DisplayName "RustDesk" -Direction Inbound -Program "C:\Program Files\RustDesk\rustdesk.exe" -Action Allow -ErrorAction SilentlyContinue | Out-Null
+          New-NetFirewallRule -DisplayName "RustDesk Out" -Direction Outbound -Program "C:\Program Files\RustDesk\rustdesk.exe" -Action Allow -ErrorAction SilentlyContinue | Out-Null
           & "C:\Program Files\RustDesk\rustdesk.exe" --password "NASIH88NASIH88!" | Out-Null
+          Restart-Service -Name "RustDeskService" -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
 
       - name: Maintain Connection
         run: |
@@ -47,5 +49,9 @@ jobs:
           Write-Host "======================="
           Write-Host "[$(Get-Date)] Active - Klik Cancel workflow di GitHub untuk mematikan"
           while ($true) {
-            Start-Sleep -Seconds 60
+            $svc = Get-Service -Name "RustDeskService" -ErrorAction SilentlyContinue
+            if ($svc -and $svc.Status -ne 'Running') {
+              Start-Service -Name "RustDeskService" -ErrorAction SilentlyContinue
+            }
+            Start-Sleep -Seconds 30
           }
