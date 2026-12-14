@@ -17,18 +17,24 @@ jobs:
 
       - name: Install & Configure RustDesk
         run: |
-          Invoke-WebRequest -Uri "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.exe" -OutFile "$env:TEMP\rustdesk.exe"
-          Start-Process -FilePath "$env:TEMP\rustdesk.exe" -ArgumentList "--silent-install" -Wait
-          Start-Sleep -Seconds 10
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri "https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.msi" -OutFile "$env:TEMP\rustdesk.msi"
+          Start-Process msiexec.exe -ArgumentList "/i `"$env:TEMP\rustdesk.msi`" /qn /norestart" -Wait
+          Start-Sleep -Seconds 5
           Start-Service -Name "RustDeskService" -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 5
           & "C:\Program Files\RustDesk\rustdesk.exe" --password "NASIH88NASIH88!" | Out-Null
 
       - name: Maintain Connection
         run: |
-          $id = (& "C:\Program Files\RustDesk\rustdesk.exe" --get-id | Out-String).Trim()
+          $id = ""
+          for ($i = 0; $i -lt 10; $i++) {
+            $id = (& "C:\Program Files\RustDesk\rustdesk.exe" --get-id | Out-String).Trim()
+            if (-not [string]::IsNullOrWhiteSpace($id)) { break }
+            Start-Sleep -Seconds 3
+          }
           if ([string]::IsNullOrWhiteSpace($id)) {
-            $toml = Get-ChildItem -Path "C:\Windows\ServiceProfiles", "C:\Users" -Filter "RustDesk.toml" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            $toml = Get-ChildItem -Path "C:\Windows\ServiceProfiles", "C:\Windows\System32\config\systemprofile", "C:\Users" -Filter "RustDesk*.toml" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($toml) {
               $match = Select-String -Path $toml.FullName -Pattern 'id\s*=\s*"([^"]+)"'
               if ($match) { $id = $match.Matches.Groups[1].Value }
